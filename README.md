@@ -6,12 +6,13 @@ Real-time voice conversion optimized for NVIDIA Jetson Orin Nano with native Ten
 
 ```bash
 # Start Applio
-cd ~/dev/applio/applio_repo
-source ~/dev/applio/.env
-python app.py --server-name 0.0.0.0 --port 6969
+cd ~/dev/applio
+./run-applio-jetson.sh
 ```
 
 Access at: **http://localhost:6969** or **http://10.42.0.1:6969** (network)
+
+> **Note**: This is the `jetson` branch with TensorRT optimizations. For the original Applio, switch to `main` branch.
 
 ## ⚡ Performance
 
