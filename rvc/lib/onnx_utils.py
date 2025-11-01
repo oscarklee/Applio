@@ -87,7 +87,7 @@ class ONNXContentVec:
         """Load final_proj layer for RVC pipeline compatibility."""
         try:
             contentvec_path = os.path.expanduser(
-                "~/dev/applio/applio_repo/rvc/models/embedders/contentvec"
+                "~/dev/applio/rvc/models/embedders/contentvec"
             )
             if os.path.exists(os.path.join(contentvec_path, "pytorch_model.bin")):
                 from rvc.lib.utils import HubertModelWithFinalProj

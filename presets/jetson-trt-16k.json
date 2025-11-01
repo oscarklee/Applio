@@ -20,7 +20,7 @@
     "f0_predictor": {
       "type": "rmvpe",
       "path": "models/rmvpe_jetson-trt-16k.onnx",
-      "fallback_path": "applio_repo/rvc/models/predictors/rmvpe.pt",
+      "fallback_path": "rvc/models/predictors/rmvpe.pt",
       "input_length": 8000,
       "backend": "tensorrt",
       "comment": "ONNX with TensorRT, fallback to PyTorch if needed"

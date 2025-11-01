@@ -8,7 +8,7 @@ import sys
 import time
 import torch
 
-sys.path.insert(0, '/home/oscarklee/dev/applio/applio_repo')
+sys.path.insert(0, '/home/oscarklee/dev/applio')
 
 print("="*60)
 print("Applio + TensorRT Inference Test")
