@@ -22,3 +22,12 @@ rvc/models
 env
 venv
 .venv
+
+# Jetson specific
+.cache/
+*.pid
+.env
+.python-version
+models/*.onnx
+models/*.engine
+*.engine

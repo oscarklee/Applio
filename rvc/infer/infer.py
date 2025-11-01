@@ -32,6 +32,16 @@ from rvc.lib.tools.split_audio import process_audio, merge_audio
 from rvc.lib.algorithm.synthesizers import Synthesizer
 from rvc.configs.config import Config
 
+# Jetson Orin Nano: Import memory manager for aggressive cleanup
+try:
+    from rvc.lib.memory_manager import cleanup_after_inference
+    MEMORY_MANAGER_AVAILABLE = True
+    print("✅ Memory manager available for Jetson optimization")
+except ImportError:
+    MEMORY_MANAGER_AVAILABLE = False
+    def cleanup_after_inference():
+        pass
+
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 logging.getLogger("faiss").setLevel(logging.WARNING)
@@ -248,6 +258,9 @@ class VoiceConverter:
             return
 
         self.get_vc(model_path, sid)
+        
+        # Jetson: Cleanup before conversion to maximize available memory
+        cleanup_after_inference()
 
         try:
             start_time = time.time()
@@ -343,9 +356,16 @@ class VoiceConverter:
             print(
                 f"Conversion completed at '{audio_output_path}' in {elapsed_time:.2f} seconds."
             )
+            
+            # Jetson: Aggressive memory cleanup after conversion
+            cleanup_after_inference()
+            
         except Exception as error:
             print(f"An error occurred during audio conversion: {error}")
             print(traceback.format_exc())
+            
+            # Jetson: Cleanup even on error
+            cleanup_after_inference()
 
     def convert_audio_batch(
         self,

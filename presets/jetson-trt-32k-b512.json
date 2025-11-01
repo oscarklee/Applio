@@ -1,0 +1,105 @@
+{
+  "name": "Jetson-TRT-32k-B512",
+  "description": "Minimum latency configuration for real-time voice conversion",
+  "version": "1.0",
+  "target_hardware": "Jetson Orin Nano Super (8GB)",
+  
+  "audio": {
+    "sample_rate": 32000,
+    "block_size": 512,
+    "hop_size": 160,
+    "channels": 1,
+    "device": "pulse",
+    "latency": "low",
+    "dtype": "float32",
+    "buffer_size": 96000,
+    "comment": "16ms blocks @ 32kHz, lowest latency"
+  },
+  
+  "models": {
+    "f0_predictor": {
+      "type": "rmvpe",
+      "path": "models/rmvpe_jetson-trt-32k-b512.onnx",
+      "fallback_path": "applio_repo/rvc/models/predictors/rmvpe.pt",
+      "input_length": 16000,
+      "backend": "tensorrt",
+      "comment": "ONNX with TensorRT, fallback to PyTorch if needed"
+    },
+    "content_encoder": {
+      "type": "contentvec",
+      "path": "models/contentvec_jetson-trt-32k-b512.onnx",
+      "fallback_path": "rvc/models/embedders/contentvec",
+      "input_length": 16000,
+      "backend": "tensorrt",
+      "comment": "ONNX with TensorRT, fallback to PyTorch if needed"
+    },
+    "rvc_generator": {
+      "type": "rvc_v2",
+      "path": "models/rvc_generator.onnx",
+      "fallback_path": null,
+      "backend": "tensorrt",
+      "comment": "User must provide trained RVC model"
+    }
+  },
+  
+  "backend": {
+    "priority": ["tensorrt", "cuda", "cpu"],
+    "tensorrt": {
+      "fp16_enable": true,
+      "engine_cache_enable": true,
+      "engine_cache_path": ".cache/trt",
+      "max_workspace_size": 2147483648,
+      "int8_enable": false,
+      "comment": "2GB workspace, FP16 precision"
+    },
+    "cuda": {
+      "device_id": 0,
+      "gpu_mem_limit": 3221225472,
+      "cudnn_conv_algo_search": "EXHAUSTIVE",
+      "comment": "3GB limit, fallback from TensorRT"
+    },
+    "pytorch": {
+      "use_fp16": true,
+      "use_amp": true,
+      "cudnn_benchmark": true,
+      "comment": "FP16 with automatic mixed precision"
+    }
+  },
+  
+  "inference": {
+    "batch_size": 1,
+    "f0_method": "rmvpe",
+    "f0_min": 50,
+    "f0_max": 1100,
+    "transpose": 0,
+    "index_rate": 0.75,
+    "filter_radius": 3,
+    "rms_mix_rate": 0.25,
+    "protect_voiceless": 0.5,
+    "comment": "Standard inference parameters, adjust per voice model"
+  },
+  
+  "retrieval": {
+    "enabled": true,
+    "index_path": null,
+    "index_rate": 0.75,
+    "nprobe": 1,
+    "backend": "cpu",
+    "comment": "FAISS retrieval on CPU, adjust nprobe for speed/quality tradeoff"
+  },
+  
+  "performance": {
+    "expected_latency_ms": 50,
+    "max_processing_time_ms": 12,
+    "target_realtime_factor": 1.3,
+    "comment": "Processing must complete in <12ms for 16ms blocks (75% utilization)"
+  },
+  
+  "environment": {
+    "ORT_TENSORRT_ENGINE_CACHE_ENABLE": "1",
+    "ORT_TENSORRT_CACHE_PATH": ".cache/trt",
+    "CUDA_VISIBLE_DEVICES": "0",
+    "TRT_LOGGER_LEVEL": "WARNING"
+  }
+}
+

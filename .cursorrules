@@ -1,0 +1,193 @@
+# Applio - Real-time Voice Conversion on Jetson Orin Nano
+
+## Project Context
+
+Applio RVC (v2 preferred) for real-time voice conversion on Jetson Orin Nano Super (JetPack 6).
+
+### Technology Stack
+
+- **Python**: 3.10 via pyenv (global, outside project) - Required for onnxruntime-gpu (cp310) and TensorRT bindings
+- **Framework**: Applio GUI (Gradio), NOT CLI
+- **ML Backend**: 
+  - ONNX Runtime + TensorRT (TRT-first priority)
+  - PyTorch/TorchAudio as fallback
+  - FP16 everywhere feasible
+- **Models**:
+  - F0: RMVPE (ONNX)
+  - Content: HuBERT/ContentVec (ONNX preferred, PyTorch FP16 fallback)
+  - Generator: RVC v2 ONNX with fixed shapes; PyTorch FP16 fallback
+- **Audio I/O**: PipeWire ("pulse" device), 32 kHz internal
+- **Dependencies**: PyPI/GitHub/local wheels only
+
+### Critical Constraints
+
+⚠️ **NumPy 1.26.x** - MANDATORY (onnxruntime-gpu wheel local constraint with CUDA+TRT)
+⚠️ **No ORT upgrades** - Use ONLY the local wheel in ~/Downloads
+⚠️ **Fixed shapes** - batch=1, static sizes to avoid TRT engine rebuilds
+
+## Project Organization
+
+### Directory Structure
+
+```
+~/dev/applio/              # Project root - EVERYTHING stays here
+├── models/                # ONNX/PTH models
+├── presets/               # Configuration presets
+├── .cache/trt/           # TensorRT engine cache
+├── logs/                  # System logs
+└── [Applio code]
+```
+
+**ABSOLUTE RULE**: All project assets (configs, models, presets, caches, logs) remain STRICTLY under `~/dev/applio`. No system-wide changes outside the project directory.
+
+### pyenv (outside project by design)
+
+- Dedicated environment: `applio` 
+- No system site packages
+- Python 3.11 (or 3.10 if PyTorch L4T lacks wheel for 3.11)
+
+## Backend Policies
+
+### Provider Priority
+
+```
+TensorRT → CUDA → CPU
+```
+
+### Precision Policy
+
+- FP16 enabled where supported
+- Fixed shapes: one block size/hop, batch=1, static temporal length
+
+### Component Mapping
+
+| Component | Primary | Fallback |
+|-----------|---------|----------|
+| F0 (RMVPE) | ONNX + TRT | - |
+| Content Encoder | ONNX + TRT | PyTorch FP16 |
+| RVC Generator | ONNX + TRT (fixed shapes) | PyTorch FP16 |
+
+## Audio I/O
+
+- **Internal rate**: 32 kHz (primary), 16 kHz optional for efficiency
+- **Device**: "pulse" (PipeWire)
+- **Resampling**: PipeWire performs the single resample to sink (e.g., 48 kHz)
+- **No in-app resampling**
+- Bluetooth may be used (expect added transport latency)
+
+## Project Presets
+
+Create in `~/dev/applio/presets/`:
+
+1. **Jetson-TRT-32k-B512** - Lowest latency
+2. **Jetson-TRT-32k-B1024** - More headroom
+3. **Jetson-TRT-16k** - Efficiency (optional)
+
+FAISS retrieval on CPU; expose index knobs (index rate, nprobe) for tuning.
+
+## Development Workflow
+
+### Step-by-Step Verification
+
+- Each step requires shell-only verification
+- Explicit user approval to proceed
+- Steps are adaptive: user may modify or skip with justification
+
+### Dependency Installation (Strict Order)
+
+1. NumPy 1.26.x (anchor)
+2. SciPy compatible with NumPy 1.26
+3. librosa, soundfile, cffi
+4. faiss-cpu (aarch64 wheel; if unavailable, tune with reduced retrieval)
+5. onnx
+6. onnxruntime-gpu (CUDA+TRT) - local wheel in ~/Downloads (MUST be the only ORT)
+7. PyTorch + TorchAudio L4T wheels for JetPack 6
+
+### Runtime Validation
+
+Verify:
+- `onnxruntime` lists TensorRT and CUDA providers
+- torch/torchaudio/onnx/onnxruntime imports work
+- TRT engines build once at warm-up, no rebuilds after
+
+## Environment Variables
+
+Required environment setup (add to `~/.zshrc` or create `~/dev/applio/.env`):
+
+```bash
+export APPLIO_HOME=~/dev/applio
+export ORT_TENSORRT_ENGINE_CACHE_ENABLE=1
+export ORT_TENSORRT_CACHE_PATH=~/dev/applio/.cache/trt
+export CUDA_VISIBLE_DEVICES=0
+export TRT_LOGGER_LEVEL=WARNING
+```
+
+## Quick Diagnostics
+
+Essential commands for troubleshooting:
+
+```bash
+# GPU monitoring
+tegrastats
+
+# Memory usage
+watch -n 1 free -h
+
+# ONNX Runtime providers
+python -c "import onnxruntime as ort; print(ort.get_available_providers())"
+
+# Audio latency monitoring
+pw-top  # PipeWire top
+
+# TRT cache status
+ls -lht ~/dev/applio/.cache/trt/ | head -10
+
+# Verify NumPy version
+python -c "import numpy; print(f'NumPy: {numpy.__version__}')"
+```
+
+## Code Rules
+
+### Forks
+
+❌ **Avoid forks** - Only if strictly necessary
+✅ If unavoidable: minimal fork limited to exact bridge/fix
+📝 Document in Step 14 notes (see PROGRESS.md)
+
+### Real-time Testing
+
+- Processing time per block < block duration (≥1× realtime)
+- If xruns/glitches occur: switch to B1024 preset or reduce retrieval intensity
+- No engine rebuilds during session
+
+### Dependency Integrity
+
+⚠️ Keep NumPy 1.26.x for life of env
+⚠️ Avoid packages that force NumPy 2
+⚠️ Never upgrade ORT via pip - use verified local wheel
+
+## Communication
+
+- **Language**: English (unless specified otherwise)
+- **Response format**: Concise but complete
+- **Approvals**: Use exact format (e.g., "OK Step 1") per PROGRESS.md
+
+## Reference Files
+
+- **PROGRESS.md** - Checklist and detailed steps with dynamic tracking
+- **.cursorrules** - This file (static context)
+- **README.md** - General Applio documentation
+
+## Target Hardware
+
+- **Device**: Jetson Orin Nano Super
+- **OS**: JetPack 6 (Linux 5.15.148-tegra)
+- **Architecture**: aarch64
+
+## Important Notes
+
+1. Always verify TRT providers are available before proceeding
+2. TRT cache must persist in `~/dev/applio/.cache/trt`
+3. First run will build engines (expected); subsequent runs must reuse them
+4. Monitor memory usage on Jetson (limited vs desktop GPU)
+5. Profile end-to-end latency before considering architecture changes

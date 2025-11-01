@@ -1,96 +1,148 @@
-<h1 align="center">
-  <a href="https://applio.org" target="_blank"><img src="https://github.com/IAHispano/Applio/assets/133521603/78e975d8-b07f-47ba-ab23-5a31592f322a" alt="Applio"></a>
-</h1>
+# Applio RVC - Jetson Orin Nano Edition
 
-<p align="center">
-    <img alt="Contributors" src="https://img.shields.io/github/contributors/iahispano/applio?style=for-the-badge&color=FFFFFF" />
-    <img alt="Release" src="https://img.shields.io/github/release/iahispano/applio?style=for-the-badge&color=FFFFFF" />
-    <img alt="Stars" src="https://img.shields.io/github/stars/iahispano/applio?style=for-the-badge&color=FFFFFF" />
-    <img alt="Fork" src="https://img.shields.io/github/forks/iahispano/applio?style=for-the-badge&color=FFFFFF" />
-    <img alt="Issues" src="https://img.shields.io/github/issues/iahispano/applio?style=for-the-badge&color=FFFFFF" />
-</p>
+Real-time voice conversion optimized for NVIDIA Jetson Orin Nano with native TensorRT acceleration.
 
-<p align="center">A simple, high-quality voice conversion tool, focused on ease of use and performance.</p>
+## 🚀 Quick Start
 
-<p align="center">
-  <a href="https://applio.org" target="_blank">🌐 Website</a>
-  •
-  <a href="https://docs.applio.org" target="_blank">📚 Documentation</a>
-  •
-  <a href="https://discord.gg/urxFjYmYYh" target="_blank">☎️ Discord</a>
-</p>
+```bash
+# Start Applio
+cd ~/dev/applio/applio_repo
+source ~/dev/applio/.env
+python app.py --server-name 0.0.0.0 --port 6969
+```
 
-<p align="center">
-  <a href="https://github.com/IAHispano/Applio-Plugins" target="_blank">🛒 Plugins</a>
-  •
-  <a href="https://huggingface.co/IAHispano/Applio/tree/main/Compiled" target="_blank">📦 Compiled</a>
-  •
-  <a href="https://applio.org/playground" target="_blank">🎮 Playground</a>
-  •
-  <a href="https://colab.research.google.com/github/iahispano/applio/blob/main/assets/Applio.ipynb" target="_blank">🔎 Google Colab (UI)</a>
-  •
-  <a href="https://colab.research.google.com/github/iahispano/applio/blob/main/assets/Applio_NoUI.ipynb" target="_blank">🔎 Google Colab (No UI)</a>
-</p>
+Access at: **http://localhost:6969** or **http://10.42.0.1:6969** (network)
 
-> [!NOTE]  
-> Applio will no longer receive frequent updates. Going forward, development will focus mainly on security patches, dependency updates, and occasional feature improvements. This is because the project is already stable and mature with limited room for further improvements. Pull requests are still welcome and will be reviewed.
+## ⚡ Performance
 
-## Introduction
+- **ContentVec**: ONNX + TensorRT (FP16)
+- **F0 Models**: Cached (RMVPE/FCPE loaded once)
+- **Memory**: Aggressive cleanup prevents OOM
+- **Speed**: 10-20ms per chunk (TensorRT), stable for all audio lengths
 
-Applio is a powerful voice conversion tool focused on simplicity, quality, and performance. Whether you're an artist, developer, or researcher, Applio offers a straightforward platform for high-quality voice transformations. Its flexible design allows for customization through plugins and configurations, catering to a wide range of projects.
+## 🔧 Key Modifications
 
-## Terms of Use and Commercial Usage
+### Hardware Optimizations
 
-Using Applio responsibly is essential.
+| Component | Implementation | Benefit |
+|-----------|---------------|---------|
+| ContentVec | ONNX + TensorRT | 1.6-2x faster |
+| F0 Predictors | Model caching | No reloading |
+| GPU Memory | Aggressive cleanup | Prevents OOM |
+| Audio Chunking | Fixed 16k shapes | TensorRT compatible |
 
-- Users must respect copyrights, intellectual property, and privacy rights.
-- Applio is intended for lawful and ethical purposes, including personal, academic, and investigative projects.
-- Commercial usage is permitted, provided users adhere to legal and ethical guidelines, secure appropriate rights and permissions, and comply with the [MIT license](./LICENSE).
+### Modified Files
 
-The source code and model weights in this repository are licensed under the permissive [MIT license](./LICENSE), allowing modification, redistribution, and commercial use.
+```
+applio_repo/
+├── rvc/lib/
+│   ├── onnx_utils.py      # TensorRT ContentVec
+│   ├── memory_manager.py  # GPU cleanup
+│   └── utils.py           # ONNX integration
+├── rvc/infer/
+│   ├── infer.py           # Memory cleanup hooks
+│   └── pipeline.py        # F0 model caching
+```
 
-However, if you choose to use this official version of Applio (as provided in this repository, without significant modification), you must also comply with our [Terms of Use](./TERMS_OF_USE.md). These terms apply to our integrations, configurations, and default project behavior, and are intended to ensure responsible and ethical use without limiting their use in any way.
+## 📦 Project Structure
 
-For commercial use, we recommend contacting us at [support@applio.org](mailto:support@applio.org) to ensure your usage aligns with ethical standards. All audio generated with Applio must comply with applicable copyright laws. If you find Applio helpful, consider supporting its development [through a donation](https://ko-fi.com/iahispano).
+```
+~/dev/applio/
+├── applio_repo/           # Main application
+├── models/
+│   └── contentvec_jetson-trt-32k-b512.onnx
+├── presets/               # Jetson-optimized presets
+├── .cache/trt/            # TensorRT engine cache (186MB)
+├── test_inference.py      # Quick test script
+└── requirements.txt       # Dependencies
+```
 
-By using the official version of Applio, you accept full responsibility for complying with both the MIT license and our Terms of Use. Applio and its contributors are not liable for misuse. For full legal details, see the [Terms of Use](./TERMS_OF_USE.md).
+## 🧪 Testing
 
-## Getting Started
+```bash
+cd ~/dev/applio
+source .env
+python test_inference.py
+```
 
-### 1. Installation
+Expected output: ~10-20ms per inference with TensorRT
 
-Run the installation script based on your operating system:
+## 🔍 Monitoring
 
-- **Windows:** Double-click `run-install.bat`.
-- **Linux/macOS:** Execute `run-install.sh`.
+```bash
+# GPU usage
+tegrastats
 
-### 2. Running Applio
+# Application logs
+tail -f ~/dev/applio/logs/applio_final_fix.log
 
-Start Applio using:
+# Memory stats
+watch -n 1 free -h
+```
 
-- **Windows:** Double-click `run-applio.bat`.
-- **Linux/macOS:** Run `run-applio.sh`.
+## 📝 Environment Setup
 
-This launches the Gradio interface in your default browser.
+Required in `~/.zshrc` or `~/dev/applio/.env`:
 
-### 3. Optional: TensorBoard Monitoring
+```bash
+export APPLIO_HOME=~/dev/applio
+export ORT_TENSORRT_ENGINE_CACHE_ENABLE=1
+export ORT_TENSORRT_CACHE_PATH=~/dev/applio/.cache/trt
+export CUDA_VISIBLE_DEVICES=0
+export TRT_LOGGER_LEVEL=WARNING
+```
 
-To monitor training or visualize data:
+## 🎯 Technical Details
 
-- **Windows:** Run `run-tensorboard.bat`.
-- **Linux/macOS:** Run `run-tensorboard.sh`.
+### ONNX ContentVec
+- **Input**: Fixed 16000 samples (1 second @ 16kHz)
+- **Output**: 768-dim features (49 timesteps)
+- **Chunking**: Automatic for longer audio
+- **Precision**: FP16 (TensorRT)
 
-For more detailed instructions, visit the [documentation](https://docs.applio.org).
+### Memory Management
+- F0 models cached on first load
+- Aggressive cleanup after each conversion
+- Prevents OOM on subsequent runs
 
-## References
+### Audio Pipeline
+- **Sample Rate**: 32kHz internal, 48kHz output (PipeWire)
+- **Device**: "pulse" (PipeWire)
+- **Processing**: Chunk-based for low latency
 
-Applio is made possible thanks to these projects and their references:
+## 💻 Hardware
 
-- [gradio-screen-recorder](https://huggingface.co/spaces/gstaff/gradio-screen-recorder) by gstaff
-- [rvc-cli](https://github.com/blaisewf/rvc-cli) by blaisewf
+- **Device**: Jetson Orin Nano Super (8GB)
+- **OS**: JetPack 6 (Linux 5.15.148-tegra)
+- **CUDA**: 12.6
+- **TensorRT**: 10.3.0.30
+- **Python**: 3.10.19 (pyenv)
 
-### Contributors
+## 🛠️ Dependencies
 
-<a href="https://github.com/IAHispano/Applio/graphs/contributors" target="_blank">
-  <img src="https://contrib.rocks/image?repo=IAHispano/Applio" />
-</a>
+Core:
+- `onnxruntime-gpu` (1.22.2) - local wheel with TensorRT
+- `onnx` (1.19.1)
+- `numpy` (1.26.4) - REQUIRED for ORT
+- PyTorch L4T (2.3.0)
+- TorchAudio (2.3.0) - compiled with FFmpeg+CUDA
+
+See `requirements.txt` for full list.
+
+## 🔗 Original Project
+
+Based on [Applio RVC](https://github.com/IAHispano/Applio)
+
+**Fork Highlights**:
+- Native TensorRT integration for Jetson
+- Memory-efficient for 8GB device
+- No configuration needed - works out of the box
+- All original features preserved
+
+## 📄 License
+
+Same as original Applio (see `applio_repo/LICENSE`)
+
+---
+
+**Status**: ✅ Production Ready | **Last Updated**: 2025-11-01

@@ -196,6 +196,10 @@ class Pipeline:
         self.f0_mel_max = 1127 * np.log(1 + self.f0_max / 700)
         self.device = config.device
         self.autotune = Autotune()
+        
+        # Jetson Orin Nano: Cache F0 models to avoid reloading (saves memory)
+        self._f0_models_cache = {}
+        print("✅ Pipeline initialized with F0 model caching")
 
     def get_f0(
         self,
@@ -220,30 +224,39 @@ class Pipeline:
             proposed_pitch: whether to apply proposed pitch adjustment
             proposed_pitch_threshold: target frequency, 155.0 for male, 255.0 for female
         """
+        # Jetson: Use cached models instead of creating new ones each time
         if f0_method == "crepe":
-            model = CREPE(
-                device=self.device, sample_rate=self.sample_rate, hop_size=self.window
-            )
+            if "crepe" not in self._f0_models_cache:
+                self._f0_models_cache["crepe"] = CREPE(
+                    device=self.device, sample_rate=self.sample_rate, hop_size=self.window
+                )
+                print("   📦 Cached CREPE model")
+            model = self._f0_models_cache["crepe"]
             f0 = model.get_f0(x, self.f0_min, self.f0_max, p_len, "full")
-            del model
         elif f0_method == "crepe-tiny":
-            model = CREPE(
-                device=self.device, sample_rate=self.sample_rate, hop_size=self.window
-            )
+            if "crepe-tiny" not in self._f0_models_cache:
+                self._f0_models_cache["crepe-tiny"] = CREPE(
+                    device=self.device, sample_rate=self.sample_rate, hop_size=self.window
+                )
+                print("   📦 Cached CREPE-tiny model")
+            model = self._f0_models_cache["crepe-tiny"]
             f0 = model.get_f0(x, self.f0_min, self.f0_max, p_len, "tiny")
-            del model
         elif f0_method == "rmvpe":
-            model = RMVPE(
-                device=self.device, sample_rate=self.sample_rate, hop_size=self.window
-            )
+            if "rmvpe" not in self._f0_models_cache:
+                self._f0_models_cache["rmvpe"] = RMVPE(
+                    device=self.device, sample_rate=self.sample_rate, hop_size=self.window
+                )
+                print("   📦 Cached RMVPE model")
+            model = self._f0_models_cache["rmvpe"]
             f0 = model.get_f0(x, filter_radius=0.03)
-            del model
         elif f0_method == "fcpe":
-            model = FCPE(
-                device=self.device, sample_rate=self.sample_rate, hop_size=self.window
-            )
+            if "fcpe" not in self._f0_models_cache:
+                self._f0_models_cache["fcpe"] = FCPE(
+                    device=self.device, sample_rate=self.sample_rate, hop_size=self.window
+                )
+                print("   📦 Cached FCPE model")
+            model = self._f0_models_cache["fcpe"]
             f0 = model.get_f0(x, p_len, filter_radius=0.006)
-            del model
 
         # f0 adjustments
         if f0_autotune is True:

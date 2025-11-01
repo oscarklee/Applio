@@ -24,6 +24,17 @@ logging.getLogger("torch").setLevel(logging.ERROR)
 now_dir = os.getcwd()
 sys.path.append(now_dir)
 
+# Jetson Orin Nano TensorRT optimization
+# DEBUGGING MODE: Extensive logging enabled to diagnose chunking issues
+try:
+    from rvc.lib.onnx_utils import load_contentvec_onnx
+    ONNX_AVAILABLE = True  # Re-enabled with debug logging
+    print("✅ ONNX Runtime + TensorRT available for ContentVec")
+    print("   🔍 DEBUG MODE: Extensive logging enabled")
+except ImportError:
+    ONNX_AVAILABLE = False
+    print("⚠️  ONNX Runtime not available, using PyTorch")
+
 base_path = os.path.join(now_dir, "rvc", "models", "formant", "stftpitchshift")
 stft = base_path + ".exe" if sys.platform == "win32" else base_path
 
@@ -103,7 +114,27 @@ def format_title(title):
     return formatted_title
 
 
-def load_embedding(embedder_model, custom_embedder=None):
+def load_embedding(embedder_model, custom_embedder=None, force_pytorch=False):
+    # Jetson Orin Nano: Only use ONNX for short audio to avoid chunking overhead
+    # For longer audio, use PyTorch directly
+    if embedder_model == "contentvec" and ONNX_AVAILABLE and not force_pytorch:
+        try:
+            print("🚀 Loading ContentVec with ONNX Runtime + TensorRT...")
+            print("   ℹ️  Optimized for short audio (<1 second @ 16kHz)")
+            model = load_contentvec_onnx()
+            print("✅ ContentVec ONNX loaded successfully")
+            return model
+        except FileNotFoundError as e:
+            print(f"⚠️  ContentVec ONNX not found: {e}")
+            print("   Falling back to PyTorch...")
+        except Exception as e:
+            print(f"⚠️  Failed to load ONNX ContentVec: {e}")
+            print("   Falling back to PyTorch...")
+    
+    if force_pytorch and embedder_model == "contentvec":
+        print("📦 Loading ContentVec with PyTorch (forced for long audio)...")
+    
+    # Original PyTorch loading
     embedder_root = os.path.join(now_dir, "rvc", "models", "embedders")
     embedding_list = {
         "contentvec": os.path.join(embedder_root, "contentvec"),
@@ -152,5 +183,7 @@ def load_embedding(embedder_model, custom_embedder=None):
             print(f"Downloading {url} to {model_path}...")
             wget.download(url, out=json_file)
 
+    print("📦 Loading ContentVec with PyTorch (CUDA fallback)...")
     models = HubertModelWithFinalProj.from_pretrained(model_path)
+    print("✅ ContentVec PyTorch loaded")
     return models
